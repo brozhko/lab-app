@@ -1,13 +1,15 @@
-version: '3.8'
 services:
   api:
     build: .
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=postgres://labuser:labpass@db:5432/labdb
+      DATABASE_URL: postgres://labuser:labpass@db:5432/labdb
+      DB_SSL: "false"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:15-alpine
     environment:
@@ -16,5 +18,11 @@ services:
       POSTGRES_DB: labdb
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
 volumes:
   db_data:
