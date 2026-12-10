@@ -13,8 +13,13 @@ REST API на Node.js (`Express` + `pg`) для керування списко�
 
 ## Публічна адреса
 
-Публічною точкою входу є **Azure Application Gateway** (`terraform output -raw public_url`).
-Після розгортання через `terraform apply` виведіть адресу командою:
+Актуальна публічна адреса через **Azure Application Gateway**:
+
+- `http://168.63.52.207`
+- Перевірка стану: `http://168.63.52.207/health`
+- API користувачів: `http://168.63.52.207/api/users`
+
+Після повторного розгортання через `terraform apply` адресу можна отримати командою:
 
 ```bash
 cd terraform

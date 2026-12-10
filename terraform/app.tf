@@ -48,6 +48,10 @@ resource "azurerm_container_app_environment" "env" {
   }
 
   depends_on = [azurerm_subnet_network_security_group_association.aca]
+
+  lifecycle {
+    ignore_changes = [infrastructure_resource_group_name]
+  }
 }
 
 resource "azurerm_private_dns_zone" "aca" {
@@ -152,6 +156,11 @@ resource "azurerm_application_gateway" "appgw" {
     name     = "Standard_v2"
     tier     = "Standard_v2"
     capacity = 1
+  }
+
+  ssl_policy {
+    policy_type = "Predefined"
+    policy_name = "AppGwSslPolicy20220101"
   }
 
   gateway_ip_configuration {

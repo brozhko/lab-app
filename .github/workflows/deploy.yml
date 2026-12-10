@@ -25,11 +25,11 @@ jobs:
 
       - name: Login to Azure Container Registry
         run: |
-          az acr login --name "${{ vars.ACR_NAME || secrets.ACR_NAME || 'labacrdaniloeu' }}"
+          az acr login --name "${{ vars.ACR_NAME || secrets.ACR_NAME || 'labacrpavlo2026' }}"
 
       - name: Build and push Docker image tagged with commit SHA
         env:
-          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrdaniloeu.azurecr.io' }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           docker build \
@@ -40,7 +40,7 @@ jobs:
 
       - name: Update Azure Container App
         env:
-          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrdaniloeu.azurecr.io' }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           az containerapp update \

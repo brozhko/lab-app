@@ -31,13 +31,13 @@ variable "resource_group_name" {
 variable "acr_name" {
   type        = string
   description = "Globally unique Azure Container Registry name"
-  default     = "labacrdaniloeu"
+  default     = "labacrpavlo2026"
 }
 
 variable "pg_server_name" {
   type        = string
   description = "Globally unique Azure PostgreSQL Flexible Server name"
-  default     = "lab-pg-pavlo-eu"
+  default     = "lab-pg-pavlo-2026"
 }
 
 variable "github_repository" {
