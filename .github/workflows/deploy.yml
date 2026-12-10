@@ -19,17 +19,17 @@ jobs:
       - name: Azure Login via OIDC
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Login to Azure Container Registry
         run: |
-          az acr login --name "${{ vars.ACR_NAME || secrets.ACR_NAME || 'labacrpavlo2026' }}"
+          az acr login --name "${{ vars.ACR_NAME || 'labacrpavlo2026' }}"
 
       - name: Build and push Docker image tagged with commit SHA
         env:
-          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           docker build \
@@ -40,7 +40,7 @@ jobs:
 
       - name: Update Azure Container App
         env:
-          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || secrets.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER || 'labacrpavlo2026.azurecr.io' }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           az containerapp update \

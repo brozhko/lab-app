@@ -12,7 +12,7 @@ resource "azurerm_federated_identity_credential" "github_main" {
   parent_id           = azurerm_user_assigned_identity.github_cd.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:${var.github_repository}:ref:refs/heads/main"
+  subject             = "repo:brozhko@185203954/lab-app@1455822198:ref:refs/heads/main"
 }
 
 resource "azurerm_role_assignment" "github_acr_push" {
