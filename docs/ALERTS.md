@@ -44,9 +44,13 @@
 
 ## Знімки листів
 
-> **[СКРІНШОТ 1 — Лист `Fired`]:** Відкрий поштову скриньку, знайди лист від `azure-noreply@microsoft.com` (`Fired:Sev2 Azure Monitor Alert alert-api-high-cpu` о `13:49–13:50` за Києвом / `11:49:53Z`) і встав скріншот сюди.
+### Лист про спрацювання (`Fired`)
 
-> **[СКРІНШОТ 2 — Лист `Resolved`]:** Знайди другий лист про повернення до норми (`Resolved:Sev2 Azure Monitor Alert alert-api-high-cpu` о `13:53` за Києвом / `11:52:59Z`) і встав скріншот сюди.
+![Azure Monitor Alert — Fired](images/alert-fired.jpg)
+
+### Лист про повернення до норми (`Resolved`)
+
+![Azure Monitor Alert — Resolved](images/alert-resolved.jpg)
 
 ## Оцінка часу реакції
 
