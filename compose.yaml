@@ -6,8 +6,13 @@ services:
     environment:
       DATABASE_URL: postgres://labuser:labpass@db:5432/labdb
       DB_SSL: "false"
+      REDIS_URL: redis://redis:6379
+      CACHE_ENABLED: "true"
+      CACHE_TTL_SECONDS: "45"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   db:
@@ -20,6 +25,14 @@ services:
       - db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5

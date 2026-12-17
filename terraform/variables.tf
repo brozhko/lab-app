@@ -51,3 +51,21 @@ variable "image_tag" {
   description = "Initial container image tag in ACR"
   default     = "initial"
 }
+
+variable "alert_email" {
+  type        = string
+  description = "Email address for Azure Monitor alerts"
+  sensitive   = true
+}
+
+variable "cache_enabled" {
+  type        = bool
+  description = "Enable or disable Redis cache-aside in the API"
+  default     = true
+}
+
+variable "cache_ttl_seconds" {
+  type        = number
+  description = "Cache TTL in seconds for GET /api/posts"
+  default     = 45
+}

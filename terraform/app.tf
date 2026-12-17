@@ -26,6 +26,14 @@ resource "terraform_data" "initial_image" {
   }
 }
 
+resource "terraform_data" "redis_image" {
+  triggers_replace = [azurerm_container_registry.acr.id]
+
+  provisioner "local-exec" {
+    command = "az acr import --name ${azurerm_container_registry.acr.name} --source docker.io/library/redis:7-alpine --image redis:7-alpine --force"
+  }
+}
+
 resource "azurerm_log_analytics_workspace" "logs" {
   name                = "lab-logs-eu"
   location            = azurerm_resource_group.rg.location
@@ -74,6 +82,53 @@ resource "azurerm_private_dns_a_record" "aca_wildcard" {
   records             = [azurerm_container_app_environment.env.static_ip_address]
 }
 
+resource "azurerm_container_app" "redis" {
+  name                         = "redis"
+  container_app_environment_id = azurerm_container_app_environment.env.id
+  resource_group_name          = azurerm_resource_group.rg.name
+  revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.aca_acr_pull.id]
+  }
+
+  registry {
+    server   = azurerm_container_registry.acr.login_server
+    identity = azurerm_user_assigned_identity.aca_acr_pull.id
+  }
+
+  ingress {
+    external_enabled = false
+    target_port      = 6379
+    exposed_port     = 6379
+    transport        = "tcp"
+
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
+  template {
+    min_replicas = 1
+    max_replicas = 1
+
+    container {
+      name   = "redis"
+      image  = "${azurerm_container_registry.acr.login_server}/redis:7-alpine"
+      cpu    = 0.25
+      memory = "0.5Gi"
+    }
+  }
+
+  depends_on = [
+    terraform_data.redis_image,
+    azurerm_role_assignment.aca_acr_pull,
+  ]
+}
+
 resource "azurerm_container_app" "api" {
   name                         = "api-service"
   container_app_environment_id = azurerm_container_app_environment.env.id
@@ -109,7 +164,16 @@ resource "azurerm_container_app" "api" {
 
   template {
     min_replicas = 1
-    max_replicas = 2
+    max_replicas = 4
+
+    custom_scale_rule {
+      name             = "cpu-scaling"
+      custom_rule_type = "cpu"
+      metadata = {
+        type  = "Utilization"
+        value = "60"
+      }
+    }
 
     container {
       name   = "api-container"
@@ -126,12 +190,28 @@ resource "azurerm_container_app" "api" {
         name  = "DB_SSL"
         value = "true"
       }
+
+      env {
+        name  = "REDIS_URL"
+        value = "redis://redis:6379"
+      }
+
+      env {
+        name  = "CACHE_ENABLED"
+        value = tostring(var.cache_enabled)
+      }
+
+      env {
+        name  = "CACHE_TTL_SECONDS"
+        value = tostring(var.cache_ttl_seconds)
+      }
     }
   }
 
   depends_on = [
     terraform_data.initial_image,
     azurerm_role_assignment.aca_acr_pull,
+    azurerm_container_app.redis,
   ]
 
   lifecycle {
