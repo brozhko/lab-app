@@ -80,7 +80,7 @@ locals {
   chart_timespan = {
     grain = 1
     relative = {
-      duration = 43200000
+      duration = 3600000
     }
     showUTCTime = false
   }
@@ -170,7 +170,7 @@ locals {
       y        = 4
       part_id  = "9bf2aa5b-1cf5-417f-9d81-7dbe9f1ebb1b"
       title    = "Latency p95 (ms)"
-      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\"\n| summarize p95_ms = percentile(timeTaken_d * 1000, 95) by bin(TimeGenerated, 1m)\n| render timechart\n"
+      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\" and TimeGenerated >= ago(1h)\n| summarize p95_ms = percentile(timeTaken_d * 1000, 95) by bin(TimeGenerated, 1m)\n| render timechart\n"
       y_column = "p95_ms"
     }
     "4" = {
@@ -178,7 +178,7 @@ locals {
       y        = 8
       part_id  = "9bf2aa5b-1cf5-417f-9d81-7dbe9f1ebb2c"
       title    = "5xx Responses"
-      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\"\n| summarize count_5xx = countif(httpStatus_d >= 500) by bin(TimeGenerated, 1m)\n| render timechart\n"
+      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\" and TimeGenerated >= ago(1h)\n| summarize count_5xx = countif(httpStatus_d >= 500) by bin(TimeGenerated, 1m)\n| render timechart\n"
       y_column = "count_5xx"
     }
   }
@@ -265,7 +265,7 @@ resource "azurerm_portal_dashboard" "lab" {
                   {
                     isOptional = true
                     name       = "TimeRange"
-                    value      = "PT12H"
+                    value      = "PT1H"
                   },
                   {
                     isOptional = true
@@ -329,7 +329,7 @@ resource "azurerm_portal_dashboard" "lab" {
                   {
                     isOptional = true
                     name       = "IsQueryContainTimeRange"
-                    value      = false
+                    value      = true
                   }
                 ]
               }
