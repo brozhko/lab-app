@@ -56,6 +56,134 @@ resource "azurerm_monitor_metric_alert" "high_cpu" {
   }
 }
 
+locals {
+  chart_visualization = {
+    axisVisualization = {
+      x = {
+        axisType  = 2
+        isVisible = true
+      }
+      y = {
+        axisType  = 1
+        isVisible = true
+      }
+    }
+    chartType = 2
+    legendVisualization = {
+      hideHoverCard  = false
+      hideLabelNames = true
+      isVisible      = true
+      position       = 2
+    }
+  }
+
+  chart_timespan = {
+    grain = 1
+    relative = {
+      duration = 43200000
+    }
+    showUTCTime = false
+  }
+
+  metric_charts = {
+    "0" = {
+      x     = 0
+      y     = 0
+      title = "Replica Count (Avg & Max)"
+      metrics = [
+        {
+          aggregationType = 3
+          metricVisualization = {
+            displayName = "Replica Count (Max)"
+          }
+          name      = "Replicas"
+          namespace = "microsoft.app/containerapps"
+          resourceMetadata = {
+            id = azurerm_container_app.api.id
+          }
+        },
+        {
+          aggregationType = 4
+          metricVisualization = {
+            displayName = "Replica Count (Avg)"
+          }
+          name      = "Replicas"
+          namespace = "microsoft.app/containerapps"
+          resourceMetadata = {
+            id = azurerm_container_app.api.id
+          }
+        }
+      ]
+    }
+    "1" = {
+      x     = 6
+      y     = 0
+      title = "CPU Utilization (%)"
+      metrics = [
+        {
+          aggregationType = 4
+          metricVisualization = {
+            displayName = "CPU Avg (%)"
+          }
+          name      = "CpuPercentage"
+          namespace = "microsoft.app/containerapps"
+          resourceMetadata = {
+            id = azurerm_container_app.api.id
+          }
+        },
+        {
+          aggregationType = 3
+          metricVisualization = {
+            displayName = "CPU Max (%)"
+          }
+          name      = "CpuPercentage"
+          namespace = "microsoft.app/containerapps"
+          resourceMetadata = {
+            id = azurerm_container_app.api.id
+          }
+        }
+      ]
+    }
+    "2" = {
+      x     = 0
+      y     = 4
+      title = "Requests per Minute"
+      metrics = [
+        {
+          aggregationType = 1
+          metricVisualization = {
+            displayName = "Requests / min"
+          }
+          name      = "Requests"
+          namespace = "microsoft.app/containerapps"
+          resourceMetadata = {
+            id = azurerm_container_app.api.id
+          }
+        }
+      ]
+    }
+  }
+
+  log_charts = {
+    "3" = {
+      x        = 6
+      y        = 4
+      part_id  = "9bf2aa5b-1cf5-417f-9d81-7dbe9f1ebb1b"
+      title    = "Latency p95 (ms)"
+      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\"\n| summarize p95_ms = percentile(timeTaken_d * 1000, 95) by bin(TimeGenerated, 1m)\n| render timechart\n"
+      y_column = "p95_ms"
+    }
+    "4" = {
+      x        = 0
+      y        = 8
+      part_id  = "9bf2aa5b-1cf5-417f-9d81-7dbe9f1ebb2c"
+      title    = "5xx Responses"
+      query    = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\"\n| summarize count_5xx = countif(httpStatus_d >= 500) by bin(TimeGenerated, 1m)\n| render timechart\n"
+      y_column = "count_5xx"
+    }
+  }
+}
+
 resource "azurerm_portal_dashboard" "lab" {
   name                = "lab-monitoring-dashboard"
   resource_group_name = azurerm_resource_group.rg.name
@@ -65,283 +193,153 @@ resource "azurerm_portal_dashboard" "lab" {
     lenses = {
       "0" = {
         order = 0
-        parts = {
-          "0" = {
-            position = {
-              x       = 0
-              y       = 0
-              colSpan = 6
-              rowSpan = 4
+        parts = merge(
+          {
+            for k, c in local.metric_charts : k => {
+              position = {
+                x       = c.x
+                y       = c.y
+                colSpan = 6
+                rowSpan = 4
+              }
+              metadata = {
+                type = "Extension/HubsExtension/PartType/MonitorChartPart"
+                inputs = [
+                  {
+                    isOptional = true
+                    name       = "options"
+                    value = {
+                      chart = {
+                        metrics       = c.metrics
+                        timespan      = local.chart_timespan
+                        title         = c.title
+                        titleKind     = 1
+                        visualization = local.chart_visualization
+                      }
+                    }
+                  },
+                  {
+                    isOptional = true
+                    name       = "sharedTimeRange"
+                  }
+                ]
+              }
             }
-            metadata = {
-              type = "Extension/Microsoft_Azure_Monitoring/PartType/MetricsChartPart"
-              inputs = [
-                {
-                  name       = "queryInputs"
-                  isOptional = true
-                },
-                {
-                  name = "options"
-                  value = {
-                    chart = {
-                      metrics = [
+          },
+          {
+            for k, c in local.log_charts : k => {
+              position = {
+                x       = c.x
+                y       = c.y
+                colSpan = 6
+                rowSpan = 4
+              }
+              metadata = {
+                type = "Extension/Microsoft_OperationsManagementSuite_Workspace/PartType/LogsDashboardPart"
+                inputs = [
+                  {
+                    isOptional = true
+                    name       = "resourceTypeMode"
+                  },
+                  {
+                    isOptional = true
+                    name       = "ComponentId"
+                  },
+                  {
+                    isOptional = true
+                    name       = "Scope"
+                    value = {
+                      resourceIds = [azurerm_log_analytics_workspace.logs.id]
+                    }
+                  },
+                  {
+                    isOptional = true
+                    name       = "PartId"
+                    value      = c.part_id
+                  },
+                  {
+                    isOptional = true
+                    name       = "Version"
+                    value      = "2.0"
+                  },
+                  {
+                    isOptional = true
+                    name       = "TimeRange"
+                    value      = "PT12H"
+                  },
+                  {
+                    isOptional = true
+                    name       = "DashboardId"
+                  },
+                  {
+                    isOptional = true
+                    name       = "DraftRequestParameters"
+                  },
+                  {
+                    isOptional = true
+                    name       = "Query"
+                    value      = c.query
+                  },
+                  {
+                    isOptional = true
+                    name       = "ControlType"
+                    value      = "FrameControlChart"
+                  },
+                  {
+                    isOptional = true
+                    name       = "SpecificChart"
+                    value      = "Line"
+                  },
+                  {
+                    isOptional = true
+                    name       = "PartTitle"
+                    value      = c.title
+                  },
+                  {
+                    isOptional = true
+                    name       = "PartSubTitle"
+                    value      = azurerm_log_analytics_workspace.logs.name
+                  },
+                  {
+                    isOptional = true
+                    name       = "Dimensions"
+                    value = {
+                      aggregation = "Sum"
+                      splitBy     = []
+                      xAxis = {
+                        name = "TimeGenerated"
+                        type = "datetime"
+                      }
+                      yAxis = [
                         {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "Replicas"
-                          aggregationType = 3
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "Replica Count (Max)"
-                          }
-                        },
-                        {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "Replicas"
-                          aggregationType = 1
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "Replica Count (Avg)"
-                          }
+                          name = c.y_column
+                          type = "real"
                         }
                       ]
-                      title     = "Replica Count (Desired / Actual)"
-                      titleKind = 1
-                      visualization = {
-                        chartType = 2
-                      }
-                      timespan = {
-                        relative = {
-                          duration = 3600000
-                        }
-                      }
-                      timeGrain = 1
                     }
-                  }
-                }
-              ]
-            }
-          }
-          "1" = {
-            position = {
-              x       = 6
-              y       = 0
-              colSpan = 6
-              rowSpan = 4
-            }
-            metadata = {
-              type = "Extension/Microsoft_Azure_Monitoring/PartType/MetricsChartPart"
-              inputs = [
-                {
-                  name       = "queryInputs"
-                  isOptional = true
-                },
-                {
-                  name = "options"
-                  value = {
-                    chart = {
-                      metrics = [
-                        {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "CpuPercentage"
-                          aggregationType = 1
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "CPU Utilization Avg (%)"
-                          }
-                        },
-                        {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "CpuPercentage"
-                          aggregationType = 3
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "CPU Utilization Max (%)"
-                          }
-                        }
-                      ]
-                      title     = "CPU Utilization (%)"
-                      titleKind = 1
-                      visualization = {
-                        chartType = 2
-                      }
-                      timespan = {
-                        relative = {
-                          duration = 3600000
-                        }
-                      }
-                      timeGrain = 1
+                  },
+                  {
+                    isOptional = true
+                    name       = "LegendOptions"
+                    value = {
+                      isEnabled = true
+                      position  = "Bottom"
                     }
+                  },
+                  {
+                    isOptional = true
+                    name       = "IsQueryContainTimeRange"
+                    value      = false
                   }
-                }
-              ]
+                ]
+              }
             }
           }
-          "2" = {
-            position = {
-              x       = 0
-              y       = 4
-              colSpan = 6
-              rowSpan = 4
-            }
-            metadata = {
-              type = "Extension/Microsoft_Azure_Monitoring/PartType/MetricsChartPart"
-              inputs = [
-                {
-                  name       = "queryInputs"
-                  isOptional = true
-                },
-                {
-                  name = "options"
-                  value = {
-                    chart = {
-                      metrics = [
-                        {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "Requests"
-                          aggregationType = 4
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "Requests / min"
-                          }
-                        }
-                      ]
-                      title     = "Requests per Minute"
-                      titleKind = 1
-                      visualization = {
-                        chartType = 2
-                      }
-                      timespan = {
-                        relative = {
-                          duration = 3600000
-                        }
-                      }
-                      timeGrain = 1
-                    }
-                  }
-                }
-              ]
-            }
-          }
-          "3" = {
-            position = {
-              x       = 6
-              y       = 4
-              colSpan = 6
-              rowSpan = 4
-            }
-            metadata = {
-              type = "Extension/Microsoft_Azure_Logs/PartType/AnalyticsPart"
-              inputs = [
-                {
-                  name  = "Query"
-                  value = "AzureDiagnostics\n| where Category == \"ApplicationGatewayAccessLog\"\n| summarize p95_ms = percentile(timeTaken_d * 1000, 95) by bin(TimeGenerated, 1m)\n| render timechart"
-                },
-                {
-                  name = "Scope"
-                  value = {
-                    resourceIds = [azurerm_log_analytics_workspace.logs.id]
-                  }
-                },
-                {
-                  name  = "TimeRange"
-                  value = "PT1H"
-                },
-                {
-                  name  = "PartTitle"
-                  value = "Latency p95 (ms)"
-                },
-                {
-                  name  = "SubTitle"
-                  value = "ApplicationGatewayAccessLog"
-                },
-                {
-                  name  = "ControlType"
-                  value = "FrameControlChart"
-                }
-              ]
-            }
-          }
-          "4" = {
-            position = {
-              x       = 0
-              y       = 8
-              colSpan = 6
-              rowSpan = 4
-            }
-            metadata = {
-              type = "Extension/Microsoft_Azure_Monitoring/PartType/MetricsChartPart"
-              inputs = [
-                {
-                  name       = "queryInputs"
-                  isOptional = true
-                },
-                {
-                  name = "options"
-                  value = {
-                    chart = {
-                      metrics = [
-                        {
-                          resourceMetadata = {
-                            id = azurerm_container_app.api.id
-                          }
-                          name            = "Requests"
-                          aggregationType = 4
-                          namespace       = "Microsoft.App/containerApps"
-                          metricVisualization = {
-                            displayName = "HTTP 5xx Responses"
-                          }
-                        }
-                      ]
-                      filterCollection = {
-                        filters = [
-                          {
-                            key      = "statusCodeCategory"
-                            operator = 0
-                            values   = ["5xx"]
-                          }
-                        ]
-                      }
-                      title     = "5xx Responses"
-                      titleKind = 1
-                      visualization = {
-                        chartType = 3
-                      }
-                      timespan = {
-                        relative = {
-                          duration = 3600000
-                        }
-                      }
-                      timeGrain = 1
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
+        )
       }
     }
     metadata = {
-      model = {
-        timeRange = {
-          value = {
-            relative = {
-              duration = 3600000
-            }
-          }
-          type = "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange"
-        }
-      }
+      model = {}
     }
   })
 }
